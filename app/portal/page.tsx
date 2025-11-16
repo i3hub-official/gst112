@@ -18,9 +18,6 @@ import {
   X,
   ArrowRight,
   ArrowLeft as LeftArrow,
-  Shield,
-  Clock,
-  Award,
   Info,
   AlertCircle,
 } from "lucide-react";
@@ -38,24 +35,11 @@ interface FormData {
   gender: string;
   acceptedTerms: boolean;
   profileImage: string | null;
-  profileImageSize?: number; // Store image size in KB
+  profileImageSize?: number;
 }
 
 interface Errors {
   [key: string]: string;
-}
-
-interface Student {
-  matricNumber?: string;
-  jambNumber: string;
-  surname: string;
-  firstName: string;
-  otherName: string;
-  college: string;
-  department: string;
-  phoneNumber: string;
-  gender: string;
-  profileImage?: string;
 }
 
 const RegistrationForm = () => {
@@ -85,35 +69,25 @@ const RegistrationForm = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const totalSteps = 5;
 
-  // Handle Enter key to move to next step instead of submitting
+  // Handle Enter key navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && currentStep < totalSteps) {
         e.preventDefault();
-        // Only move to next step if not on the last step and validations pass
-        if (currentStep < totalSteps) {
-          nextStep();
-        }
+        nextStep();
       }
     };
-
     document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [currentStep, formData, errors]);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [currentStep]);
 
-  // Auto-fill matric number with JAMB number if user doesn't have matric number
   useEffect(() => {
     if (
       formData.hasMatricNumber === "no" &&
       formData.jambNumber &&
       !formData.matricNumber
     ) {
-      setFormData((prev) => ({
-        ...prev,
-        matricNumber: formData.jambNumber,
-      }));
+      setFormData((prev) => ({ ...prev, matricNumber: formData.jambNumber }));
     }
   }, [formData.hasMatricNumber, formData.jambNumber, formData.matricNumber]);
 
@@ -126,20 +100,17 @@ const RegistrationForm = () => {
       surname: formData.surname.trim(),
       firstName: formData.firstName.trim(),
       otherName: formData.otherName.trim(),
-      college: formData.college.trim(),
-      department: formData.department.trim(),
       phoneNumber: formData.phoneNumber.trim(),
-      gender: formData.gender.trim(),
     };
 
     switch (step) {
-      case 1: // Terms & Conditions
+      case 1:
         if (!formData.acceptedTerms) {
           newErrors.acceptedTerms =
             "You must accept terms and conditions to continue";
         }
         break;
-      case 2: // Student Information
+      case 2:
         if (!trimmedData.hasMatricNumber) {
           newErrors.hasMatricNumber =
             "Please indicate if you have a matric number";
@@ -155,10 +126,10 @@ const RegistrationForm = () => {
           newErrors.jambNumber = "JAMB Registration Number is required";
         } else if (!/^\d{12,13}[A-Z]{2}$/.test(trimmedData.jambNumber)) {
           newErrors.jambNumber =
-            "Invalid JAMB Registration Number format (must be 12-13 digits ending with 2 uppercase letters, no special characters)";
+            "Invalid JAMB format (must be 12-13 digits ending with 2 uppercase letters, no special characters)";
         }
         break;
-      case 3: // Personal Details
+      case 3:
         if (!trimmedData.surname) {
           newErrors.surname = "Surname is required";
         }
@@ -168,7 +139,6 @@ const RegistrationForm = () => {
         if (!trimmedData.gender) {
           newErrors.gender = "Please select your gender";
         }
-        // Validate image size if image is uploaded
         if (formData.profileImage && formData.profileImageSize) {
           const sizeInKB = formData.profileImageSize;
           if (sizeInKB < 7 || sizeInKB > 20) {
@@ -177,7 +147,7 @@ const RegistrationForm = () => {
           }
         }
         break;
-      case 4: // Academic Information
+      case 4:
         if (!trimmedData.college) {
           newErrors.college = "Please select your college";
         }
@@ -190,8 +160,7 @@ const RegistrationForm = () => {
           newErrors.phoneNumber = "Please enter a valid 11-digit phone number";
         }
         break;
-      case 5: // Review & Submit - Final validation including image
-        // Validate image size if image is uploaded
+      case 5:
         if (formData.profileImage && formData.profileImageSize) {
           const sizeInKB = formData.profileImageSize;
           if (sizeInKB < 7 || sizeInKB > 20) {
@@ -220,28 +189,14 @@ const RegistrationForm = () => {
       [name]:
         type === "checkbox" ? (e.target as HTMLInputElement).checked : value,
     }));
-    // Clear error for this field when user starts typing
     if (errors[name]) {
-      setErrors((prev) => ({
-        ...prev,
-        [name]: "",
-      }));
+      setErrors((prev) => ({ ...prev, [name]: "" }));
     }
-    // Reset department when college changes
     if (name === "college" && formData.department) {
-      setFormData((prev) => ({
-        ...prev,
-        department: "",
-      }));
+      setFormData((prev) => ({ ...prev, department: "" }));
     }
-    // Reset matric number if user changes their answer
-    if (name === "hasMatricNumber") {
-      if (value === "no") {
-        setFormData((prev) => ({
-          ...prev,
-          matricNumber: "",
-        }));
-      }
+    if (name === "hasMatricNumber" && value === "no") {
+      setFormData((prev) => ({ ...prev, matricNumber: "" }));
     }
   };
 
@@ -249,8 +204,6 @@ const RegistrationForm = () => {
     const file = e.target.files?.[0];
     if (file) {
       const fileSizeInKB = file.size / 1024;
-
-      // Check file size immediately
       if (fileSizeInKB < 7 || fileSizeInKB > 20) {
         setNotificationMessage(
           `Image size must be between 7KB and 20KB. Your image is ${fileSizeInKB.toFixed(
@@ -260,14 +213,11 @@ const RegistrationForm = () => {
         setNotificationType("error");
         setShowNotification(true);
         setTimeout(() => setShowNotification(false), 4000);
-
-        // Clear the file input
         if (fileInputRef.current) {
           fileInputRef.current.value = "";
         }
         return;
       }
-
       const reader = new FileReader();
       reader.onloadend = () => {
         setFormData((prev) => ({
@@ -275,12 +225,8 @@ const RegistrationForm = () => {
           profileImage: reader.result as string,
           profileImageSize: fileSizeInKB,
         }));
-        // Clear any existing image errors
         if (errors.profileImage) {
-          setErrors((prev) => ({
-            ...prev,
-            profileImage: "",
-          }));
+          setErrors((prev) => ({ ...prev, profileImage: "" }));
         }
       };
       reader.readAsDataURL(file);
@@ -296,12 +242,8 @@ const RegistrationForm = () => {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-    // Clear any image errors
     if (errors.profileImage) {
-      setErrors((prev) => ({
-        ...prev,
-        profileImage: "",
-      }));
+      setErrors((prev) => ({ ...prev, profileImage: "" }));
     }
   };
 
@@ -317,34 +259,54 @@ const RegistrationForm = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Final validation including image size
     if (!validateStep(currentStep)) {
-      // If there's an image error, scroll to the image section
       if (errors.profileImage) {
-        const imageSection = document.getElementById("profile-image-section");
-        if (imageSection) {
-          imageSection.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
+        document
+          .getElementById("profile-image-section")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
       return;
     }
-
     setIsSubmitting(true);
-    // Simulate API call
     setTimeout(() => {
-      // Show success notification only
+      const existingRegistrations = localStorage.getItem(
+        "gst112_registrations"
+      );
+      const registrations = existingRegistrations
+        ? JSON.parse(existingRegistrations)
+        : [];
+
+      const trimmedData = {
+        matricNumber: (formData.hasMatricNumber === "no"
+          ? formData.jambNumber
+          : formData.matricNumber
+        )
+          .trim()
+          .toUpperCase(),
+        jambNumber: formData.jambNumber.trim().toUpperCase(),
+        surname: formData.surname.trim(),
+        firstName: formData.firstName.trim(),
+        otherName: formData.otherName.trim(),
+        college: formData.college,
+        department: formData.department,
+        phoneNumber: formData.phoneNumber.trim(),
+        gender: formData.gender,
+        profileImage: formData.profileImage ?? undefined,
+      };
+
+      const updatedRegistrations = [trimmedData, ...registrations];
+      localStorage.setItem(
+        "gst112_registrations",
+        JSON.stringify(updatedRegistrations)
+      );
+
       setNotificationMessage(
-        `Registration successful! Welcome ${formData.surname} ${formData.firstName} ${formData.otherName} 
-        `
+        `Registration successful! Welcome ${formData.surname} ${formData.firstName} ${formData.otherName}`.trim()
       );
       setNotificationType("success");
       setShowNotification(true);
       setTimeout(() => setShowNotification(false), 5000);
-      // Reset form and redirect
-      setTimeout(() => {
-        router.push("/");
-      }, 2000);
+      setTimeout(() => router.push("/"), 2000);
     }, 1500);
   };
 
@@ -370,45 +332,37 @@ const RegistrationForm = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-green-200/5 py-8 px-4 sm:px-6 lg:px-8">
-      {/* Success Notification Only */}
+      {/* Notification */}
       {showNotification && (
-        <div
-          className={`fixed top-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 transform transition-all duration-300 ${
-            showNotification
-              ? "translate-y-0 opacity-100"
-              : "-translate-y-2 opacity-0"
-          }`}
-        >
+        <div className="fixed top-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 animate-in slide-in-from-top">
           <div
             className={`rounded-lg p-4 shadow-lg border ${
               notificationType === "success"
-                ? "bg-green-50 border-green-200 text-green-800"
-                : "bg-red-50 border-red-200 text-red-800"
+                ? "bg-green-50 border-green-200"
+                : "bg-red-50 border-red-200"
             }`}
           >
             <div className="flex items-center">
-              <div
-                className={`flex-shrink-0 ${
+              {notificationType === "success" ? (
+                <CheckCircle className="h-5 w-5 text-green-600 mr-3" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-red-600 mr-3" />
+              )}
+              <p
+                className={`text-sm font-medium ${
                   notificationType === "success"
-                    ? "text-green-400"
-                    : "text-red-400"
+                    ? "text-green-800"
+                    : "text-red-800"
                 }`}
               >
-                {notificationType === "success" ? (
-                  <CheckCircle className="h-5 w-5" />
-                ) : (
-                  <AlertCircle className="h-5 w-5" />
-                )}
-              </div>
-              <div className="ml-3">
-                <p className="text-sm font-medium">{notificationMessage}</p>
-              </div>
+                {notificationMessage}
+              </p>
             </div>
           </div>
         </div>
       )}
+
       <div className="max-w-4xl mx-auto">
-        {/* Back Button */}
         <button
           onClick={() => router.push("/")}
           className="mb-6 flex items-center text-primary hover:text-primary/80 font-medium transition-colors"
@@ -416,9 +370,8 @@ const RegistrationForm = () => {
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back to Home
         </button>
-        {/* Card */}
+
         <div className="bg-card rounded-xl shadow-lg border border-border p-6 sm:p-8">
-          {/* Header */}
           <div className="text-center mb-8">
             <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-primary/10 mb-4">
               <User className="h-6 w-6 text-primary" />
@@ -430,6 +383,7 @@ const RegistrationForm = () => {
               Register for GST 112 - Nigerian People and Culture
             </p>
           </div>
+
           {/* Progress Steps */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
@@ -444,21 +398,17 @@ const RegistrationForm = () => {
                   >
                     <div
                       className={`flex items-center justify-center w-10 h-10 rounded-full border-2 ${
-                        currentStep >= step.number
-                          ? "bg-primary border-primary text-primary-foreground"
-                          : "border-border"
+                        currentStep > step.number
+                          ? "bg-green-600 border-green-600 text-white"
+                          : currentStep === step.number
+                          ? "bg-primary border-primary text-white"
+                          : "border-border text-muted-foreground"
                       }`}
                     >
                       {currentStep > step.number ? (
-                        <CheckCircle className="h-5 w-5 text-white" />
+                        <CheckCircle className="h-5 w-5" />
                       ) : (
-                        <div
-                          className={
-                            currentStep === step.number ? "text-white" : ""
-                          }
-                        >
-                          {step.icon}
-                        </div>
+                        step.icon
                       )}
                     </div>
                     <span className="text-xs mt-2 font-medium hidden sm:block">
@@ -468,7 +418,7 @@ const RegistrationForm = () => {
                   {index < steps.length - 1 && (
                     <div
                       className={`flex-1 h-1 mx-2 ${
-                        currentStep > step.number ? "bg-primary" : "bg-border"
+                        currentStep > step.number ? "bg-green-600" : "bg-border"
                       }`}
                     />
                   )}
@@ -476,14 +426,16 @@ const RegistrationForm = () => {
               ))}
             </div>
           </div>
+
           <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-            {/* Step 1: Terms & Conditions */}
+            {/* Step 1: Terms */}
             {currentStep === 1 && (
               <div className="space-y-6">
                 <h3 className="text-xl font-bold text-foreground mb-4 flex items-center">
                   <FileText className="h-5 w-5 mr-2 text-primary" />
                   Terms & Conditions
                 </h3>
+
                 <div className="bg-muted/30 rounded-lg p-6 border border-border max-h-60 overflow-y-auto">
                   <h4 className="font-semibold text-foreground mb-4">
                     GST 112 Registration Terms
@@ -531,49 +483,33 @@ const RegistrationForm = () => {
                     </p>
                   </div>
                 </div>
-                {/* Enhanced Terms Acceptance with Toggle */}
+
                 <div className="bg-muted/20 p-6 rounded-xl border border-border">
                   <div className="flex items-start gap-4">
-                    <div className="flex items-center justify-center h-10 w-10 rounded-full border-2 border-border bg-background relative">
-                      <input
-                        type="checkbox"
-                        name="acceptedTerms"
-                        checked={formData.acceptedTerms}
-                        onChange={handleInputChange}
-                        className="sr-only"
-                        id="terms-checkbox"
-                      />
-                      <div
-                        className={`absolute inset-0 flex items-center justify-center cursor-pointer transition-all ${
-                          formData.acceptedTerms
-                            ? "bg-green-500 border-green-500"
-                            : "bg-background border-border"
-                        } rounded-full`}
-                        onClick={() => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            acceptedTerms: !prev.acceptedTerms,
-                          }));
-                          if (errors.acceptedTerms) {
-                            setErrors((prev) => ({
-                              ...prev,
-                              acceptedTerms: "",
-                            }));
-                          }
-                        }}
-                      >
-                        {formData.acceptedTerms ? (
-                          <CheckCircle className="h-5 w-5 text-white" />
-                        ) : (
-                          <div className="h-5 w-5 border-2 border-muted-foreground rounded-full" />
-                        )}
-                      </div>
+                    <div
+                      className={`flex items-center justify-center h-10 w-10 rounded-full border-2 cursor-pointer transition-all ${
+                        formData.acceptedTerms
+                          ? "bg-green-500 border-green-500"
+                          : "bg-background border-border"
+                      }`}
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          acceptedTerms: !prev.acceptedTerms,
+                        }));
+                        if (errors.acceptedTerms) {
+                          setErrors((prev) => ({ ...prev, acceptedTerms: "" }));
+                        }
+                      }}
+                    >
+                      {formData.acceptedTerms ? (
+                        <CheckCircle className="h-5 w-5 text-white" />
+                      ) : (
+                        <div className="h-5 w-5 border-2 border-muted-foreground rounded-full" />
+                      )}
                     </div>
                     <div className="flex-1">
-                      <label
-                        htmlFor="terms-checkbox"
-                        className="block text-sm font-medium text-foreground cursor-pointer"
-                      >
+                      <label className="block text-sm font-medium text-foreground cursor-pointer">
                         I have read and accept the terms and conditions
                       </label>
                       <p className="text-sm text-muted-foreground mt-1">
@@ -582,7 +518,7 @@ const RegistrationForm = () => {
                     </div>
                   </div>
                   {errors.acceptedTerms && (
-                    <div className="flex items-center gap-2 mt-3 text-red-600">
+                    <div className="flex items-center gap-2 mt-3 text-red-600 dark:text-red-400">
                       <Info className="h-4 w-4" />
                       <p className="text-sm">{errors.acceptedTerms}</p>
                     </div>
@@ -590,77 +526,65 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-            {/* Step 2: Student Information */}
+
+            {/* Step 2: Student Info */}
             {currentStep === 2 && (
               <div className="space-y-6">
                 <h3 className="text-xl font-bold text-foreground mb-4 flex items-center">
                   <BookOpen className="h-5 w-5 mr-2 text-primary" />
                   Student Information
                 </h3>
-                {/* Matric Number Question */}
+
                 <div className="bg-muted/30 p-4 rounded-lg border border-border">
                   <h4 className="font-semibold text-foreground mb-4 flex items-center">
                     <HelpCircle className="h-5 w-5 mr-2 text-primary" />
                     Do you have a Matriculation Number?
                   </h4>
                   <div className="flex flex-col sm:flex-row gap-4">
-                    <label
-                      className={`flex items-center space-x-3 p-3 border rounded-lg cursor-pointer flex-1 transition-colors ${
-                        formData.hasMatricNumber === "yes"
-                          ? "border-green-500 bg-green-500"
-                          : "border-border hover:bg-green-400"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hasMatricNumber"
-                        value="yes"
-                        checked={formData.hasMatricNumber === "yes"}
-                        onChange={handleInputChange}
-                        className="sr-only"
-                      />
-                      <div className="h-4 w-4 rounded-full border-2 border-muted-foreground flex items-center justify-center">
-                        {formData.hasMatricNumber === "yes" && (
-                          <div className="h-2 w-2 rounded-full bg-green-500"></div>
-                        )}
-                      </div>
-                      <span className="text-foreground">
-                        Yes, I have a matric number
-                      </span>
-                    </label>
-                    <label
-                      className={`flex items-center space-x-3 p-3 border rounded-lg cursor-pointer flex-1 transition-colors ${
-                        formData.hasMatricNumber === "no"
-                          ? "border-green-500 bg-green-500"
-                          : "border-border hover:bg-green-400"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hasMatricNumber"
-                        value="no"
-                        checked={formData.hasMatricNumber === "no"}
-                        onChange={handleInputChange}
-                        className="sr-only"
-                      />
-                      <div className="h-4 w-4 rounded-full border-2 border-muted-foreground flex items-center justify-center">
-                        {formData.hasMatricNumber === "no" && (
-                          <div className="h-2 w-2 rounded-full bg-green-500"></div>
-                        )}
-                      </div>
-                      <span className="text-foreground">
-                        No, I don't have a matric number yet
-                      </span>
-                    </label>
+                    {["yes", "no"].map((value) => (
+                      <label
+                        key={value}
+                        className={`flex items-center space-x-3 p-3 border rounded-lg cursor-pointer flex-1 transition-colors ${
+                          formData.hasMatricNumber === value
+                            ? "border-green-500 bg-green-500"
+                            : "border-border hover:bg-accent"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="hasMatricNumber"
+                          value={value}
+                          checked={formData.hasMatricNumber === value}
+                          onChange={handleInputChange}
+                          className="sr-only"
+                        />
+                        <div className="h-4 w-4 rounded-full border-2 border-muted-foreground flex items-center justify-center">
+                          {formData.hasMatricNumber === value && (
+                            <div className="h-2 w-2 rounded-full bg-white"></div>
+                          )}
+                        </div>
+                        <span
+                          className={
+                            formData.hasMatricNumber === value
+                              ? "text-white"
+                              : "text-foreground"
+                          }
+                        >
+                          {value === "yes"
+                            ? "Yes, I have a matric number"
+                            : "No, I don't have a matric number yet"}
+                        </span>
+                      </label>
+                    ))}
                   </div>
                   {errors.hasMatricNumber && (
-                    <p className="text-red-600 text-sm mt-2 flex items-center">
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                       <Info className="h-4 w-4 mr-1" />
                       {errors.hasMatricNumber}
                     </p>
                   )}
                 </div>
-                {/* Matric Number (Conditional) */}
+
                 {formData.hasMatricNumber === "yes" && (
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
@@ -672,22 +596,22 @@ const RegistrationForm = () => {
                       name="matricNumber"
                       value={formData.matricNumber}
                       onChange={handleInputChange}
-                      placeholder="Enter your matriculation number"
+                      placeholder="e.g., MOUAU/2023/12345"
                       className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                         errors.matricNumber
-                          ? "border-red-600 focus:border-red-600"
+                          ? "border-red-500 focus:border-red-500"
                           : "border-border focus:border-primary"
                       }`}
                     />
                     {errors.matricNumber && (
-                      <p className="text-red-600 text-sm mt-2 flex items-center">
+                      <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                         <Info className="h-4 w-4 mr-1" />
                         {errors.matricNumber}
                       </p>
                     )}
                   </div>
                 )}
-                {/* JAMB Registration Number */}
+
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
                     <BookOpen className="h-4 w-4 mr-2 text-primary" />
@@ -698,15 +622,15 @@ const RegistrationForm = () => {
                     name="jambNumber"
                     value={formData.jambNumber}
                     onChange={handleInputChange}
-                    placeholder="Enter your 12-15 digit JAMB number"
+                    placeholder="e.g., 12345678901AB"
                     className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                       errors.jambNumber
-                        ? "border-red-600 focus:border-red-600"
+                        ? "border-red-500 focus:border-red-500"
                         : "border-border focus:border-primary"
                     }`}
                   />
                   {errors.jambNumber && (
-                    <p className="text-red-600 text-sm mt-2 flex items-center">
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                       <Info className="h-4 w-4 mr-1" />
                       {errors.jambNumber}
                     </p>
@@ -720,14 +644,15 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-            {/* Step 3: Personal Details */}
+
+            {/* Step 3: Personal */}
             {currentStep === 3 && (
               <div className="space-y-6">
                 <h3 className="text-xl font-bold text-foreground mb-4 flex items-center">
                   <User className="h-5 w-5 mr-2 text-primary" />
                   Personal Details
                 </h3>
-                {/* Profile Image Upload */}
+
                 <div id="profile-image-section">
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Profile Photo (Optional)
@@ -749,25 +674,29 @@ const RegistrationForm = () => {
                         </button>
                       </div>
                     ) : (
-                      <label
-                        htmlFor="profile-upload"
-                        className="cursor-pointer"
-                      >
-                        <div className="w-20 h-20 rounded-full border-2 border-dashed border-border flex items-center justify-center bg-muted/30 hover:bg-accent transition-colors">
-                          <Upload className="h-8 w-8 text-muted-foreground" />
-                        </div>
-                        <input
-                          id="profile-upload"
-                          type="file"
-                          ref={fileInputRef}
-                          onChange={handleImageUpload}
-                          accept="image/*"
-                          className="hidden"
-                        />
-                      </label>
+                      <div className="w-20 h-20 rounded-full border-2 border-dashed border-border flex items-center justify-center bg-muted/30">
+                        <User className="h-8 w-8 text-muted-foreground" />
+                      </div>
                     )}
                     <div className="flex-1">
-                      <p className="text-xs text-muted-foreground mb-1">
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        onChange={handleImageUpload}
+                        accept="image/*"
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+                      >
+                        <Upload className="h-4 w-4" />
+                        {formData.profileImage
+                          ? "Change Photo"
+                          : "Upload Photo"}
+                      </button>
+                      <p className="text-xs text-muted-foreground mt-1 mb-1">
                         <strong>Required size:</strong> 7KB - 20KB
                       </p>
                       <p className="text-xs text-muted-foreground mb-1">
@@ -792,15 +721,14 @@ const RegistrationForm = () => {
                     </div>
                   </div>
                   {errors.profileImage && (
-                    <div className="flex items-center gap-2 mt-3 text-red-600 bg-red-50 p-3 rounded-lg">
+                    <div className="flex items-center gap-2 mt-3 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 p-3 rounded-lg">
                       <AlertCircle className="h-4 w-4" />
                       <p className="text-sm">{errors.profileImage}</p>
                     </div>
                   )}
                 </div>
-                {/* Name Fields and Gender */}
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                  {/* Surname */}
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
                       Surname *
@@ -813,18 +741,17 @@ const RegistrationForm = () => {
                       placeholder="Enter your surname"
                       className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                         errors.surname
-                          ? "border-red-600 focus:border-red-600"
+                          ? "border-red-500 focus:border-red-500"
                           : "border-border focus:border-primary"
                       }`}
                     />
                     {errors.surname && (
-                      <p className="text-red-600 text-sm mt-2 flex items-center">
+                      <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                         <Info className="h-4 w-4 mr-1" />
                         {errors.surname}
                       </p>
                     )}
                   </div>
-                  {/* First Name */}
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
                       First Name *
@@ -837,18 +764,17 @@ const RegistrationForm = () => {
                       placeholder="Enter your first name"
                       className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                         errors.firstName
-                          ? "border-red-600 focus:border-red-600"
+                          ? "border-red-500 focus:border-red-500"
                           : "border-border focus:border-primary"
                       }`}
                     />
                     {errors.firstName && (
-                      <p className="text-red-600 text-sm mt-2 flex items-center">
+                      <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                         <Info className="h-4 w-4 mr-1" />
                         {errors.firstName}
                       </p>
                     )}
                   </div>
-                  {/* Other Names */}
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
                       Other Names
@@ -858,12 +784,12 @@ const RegistrationForm = () => {
                       name="otherName"
                       value={formData.otherName}
                       onChange={handleInputChange}
-                      placeholder="Enter your other names (optional)"
-                      className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 border-border focus:border-primary`}
+                      placeholder="Enter other names (optional)"
+                      className="w-full px-4 py-3 rounded-lg border bg-background border-border focus:border-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                 </div>
-                {/* Gender */}
+
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
                     <Venus className="h-4 w-4 mr-2 text-primary" />
@@ -875,7 +801,7 @@ const RegistrationForm = () => {
                     onChange={handleInputChange}
                     className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                       errors.gender
-                        ? "border-red-600 focus:border-red-600"
+                        ? "border-red-500 focus:border-red-500"
                         : "border-border focus:border-primary"
                     }`}
                   >
@@ -884,7 +810,7 @@ const RegistrationForm = () => {
                     <option value="Female">Female</option>
                   </select>
                   {errors.gender && (
-                    <p className="text-red-600 text-sm mt-2 flex items-center">
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                       <Info className="h-4 w-4 mr-1" />
                       {errors.gender}
                     </p>
@@ -892,13 +818,15 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-            {/* Step 4: Academic Information */}
+
+            {/* Step 4: Academic */}
             {currentStep === 4 && (
               <div className="space-y-6">
                 <h3 className="text-xl font-bold text-foreground mb-4 flex items-center">
                   <GraduationCap className="h-5 w-5 mr-2 text-primary" />
                   Academic Information
                 </h3>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
@@ -910,7 +838,7 @@ const RegistrationForm = () => {
                       onChange={handleInputChange}
                       className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                         errors.college
-                          ? "border-red-600 focus:border-red-600"
+                          ? "border-red-500 focus:border-red-500"
                           : "border-border focus:border-primary"
                       }`}
                     >
@@ -922,12 +850,13 @@ const RegistrationForm = () => {
                       ))}
                     </select>
                     {errors.college && (
-                      <p className="text-red-600 text-sm mt-2 flex items-center">
+                      <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                         <Info className="h-4 w-4 mr-1" />
                         {errors.college}
                       </p>
                     )}
                   </div>
+
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
                       Department *
@@ -938,7 +867,7 @@ const RegistrationForm = () => {
                       onChange={handleInputChange}
                       className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                         errors.department
-                          ? "border-red-600 focus:border-red-600"
+                          ? "border-red-500 focus:border-red-500"
                           : "border-border focus:border-primary"
                       } ${
                         !formData.college ? "opacity-50 cursor-not-allowed" : ""
@@ -957,14 +886,14 @@ const RegistrationForm = () => {
                       ))}
                     </select>
                     {errors.department && (
-                      <p className="text-red-600 text-sm mt-2 flex items-center">
+                      <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                         <Info className="h-4 w-4 mr-1" />
                         {errors.department}
                       </p>
                     )}
                   </div>
                 </div>
-                {/* Phone Number */}
+
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
                     <Smartphone className="h-4 w-4 mr-2 text-primary" />
@@ -978,12 +907,12 @@ const RegistrationForm = () => {
                     placeholder="08012345678"
                     className={`w-full px-4 py-3 rounded-lg border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 ${
                       errors.phoneNumber
-                        ? "border-red-600 focus:border-red-600"
+                        ? "border-red-500 focus:border-red-500"
                         : "border-border focus:border-primary"
                     }`}
                   />
                   {errors.phoneNumber && (
-                    <p className="text-red-600 text-sm mt-2 flex items-center">
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-2 flex items-center">
                       <Info className="h-4 w-4 mr-1" />
                       {errors.phoneNumber}
                     </p>
@@ -991,15 +920,17 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-            {/* Step 5: Review & Submit */}
+
+            {/* Step 5: Review */}
             {currentStep === 5 && (
               <div className="space-y-6">
                 <h3 className="text-xl font-bold text-foreground mb-4 flex items-center">
                   <CheckCircle className="h-5 w-5 mr-2 text-primary" />
                   Review & Submit
                 </h3>
+
                 <div className="bg-muted/30 p-6 rounded-lg border border-border space-y-4">
-                  {/* Profile Image Top Center */}
+                  {/* Profile Image */}
                   <div className="text-center mb-6">
                     {formData.profileImage ? (
                       <div className="relative inline-block">
@@ -1031,6 +962,7 @@ const RegistrationForm = () => {
                   <h4 className="font-semibold text-foreground mb-4">
                     Please review your information:
                   </h4>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <h5 className="font-medium text-foreground mb-2">
@@ -1074,6 +1006,7 @@ const RegistrationForm = () => {
                         </p>
                       </div>
                     </div>
+
                     <div>
                       <h5 className="font-medium text-foreground mb-2">
                         Academic Information
@@ -1107,20 +1040,22 @@ const RegistrationForm = () => {
                     </div>
                   </div>
                 </div>
+
                 {errors.profileImage && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
                     <div className="flex items-center">
-                      <AlertCircle className="h-5 w-5 text-red-600 mr-2" />
-                      <p className="text-sm text-red-800">
+                      <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 mr-2" />
+                      <p className="text-sm text-red-800 dark:text-red-200">
                         {errors.profileImage}
                       </p>
                     </div>
                   </div>
                 )}
-                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+
+                <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
                   <div className="flex items-center">
-                    <CheckCircle className="h-5 w-5 text-green-600 mr-2" />
-                    <p className="text-sm text-green-800">
+                    <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400 mr-2" />
+                    <p className="text-sm text-green-800 dark:text-green-200">
                       All information looks good! Click submit to complete your
                       registration.
                     </p>
@@ -1128,7 +1063,8 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-            {/* Submit button only for the last step */}
+
+            {/* Submit button only for last step */}
             {currentStep === totalSteps && (
               <button
                 type="submit"
@@ -1150,18 +1086,19 @@ const RegistrationForm = () => {
             )}
           </form>
 
-          {/* Navigation Buttons - Moved outside the form */}
+          {/* Navigation Buttons */}
           <div className="flex justify-between mt-8 pt-6 border-t border-border">
             <button
               type="button"
               onClick={prevStep}
               disabled={currentStep === 1}
-              className="flex items-center px-6 py-3 border border-border rounded-lg hover:bg-green-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex items-center px-6 py-3 border border-border rounded-lg hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <LeftArrow className="w-4 h-4 mr-2" />
               Previous
             </button>
-            {currentStep < totalSteps ? (
+
+            {currentStep < totalSteps && (
               <button
                 type="button"
                 onClick={nextStep}
@@ -1179,10 +1116,10 @@ const RegistrationForm = () => {
                   </>
                 )}
               </button>
-            ) : null}
+            )}
           </div>
         </div>
-        {/* Mobile Bottom Padding */}
+
         <div className="h-8 sm:h-0"></div>
       </div>
     </div>

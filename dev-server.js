@@ -389,7 +389,7 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
 // ===== Start everything =====
-log('INFO', 'Starting MOUAU Classmate servers...');
+log('INFO', 'Starting MOUAU GST 112 servers...');
 startServers()
   .then(() => {
     log('SUCCESS', '🚀 All servers started successfully');

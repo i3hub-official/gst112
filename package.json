@@ -5,11 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "postinstall": "prisma generate",
     "dev-server": "node dev-server.js",
-    "build:turbopack": "next build --turbopack"
+    "build:turbopack": "prisma generate && next build --turbopack"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
