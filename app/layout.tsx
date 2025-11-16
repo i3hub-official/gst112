@@ -22,19 +22,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${poppins.variable} antialiased`}>
+    <html lang="en" suppressHydrationWarning>
       <body
-        className="bg-background text-foreground min-h-screen"
-        style={{ fontFamily: "var(--font-poppins)" }}
+        className={`${poppins.variable} antialiased bg-background text-foreground min-h-screen`}
       >
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
-          storageKey="mouau-cm-theme"
+          storageKey="mouau-gst112-theme"
           disableTransitionOnChange={false}
         >
-          <Header /> {/* Client Component */}
+          <Header />
           <main>{children}</main>
         </ThemeProvider>
       </body>

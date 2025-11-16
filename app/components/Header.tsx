@@ -29,7 +29,7 @@ export default function Header() {
             <h1 className="text-lg sm:text-xl font-bold text-foreground">
               MOUAU - GST 112
             </h1>
-            <p className="text-xs sm:block text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Nigerian People and Culture
             </p>
           </div>

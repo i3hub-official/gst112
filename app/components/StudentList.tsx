@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { mouauColleges, departments } from "@/app/lib/data";
+import { mouauColleges, departments } from "@/lib/data";
 import { useRouter } from "next/navigation";
 
 interface FormData {
