@@ -1,5 +1,5 @@
+// File: app/portal/gst112/signup/page.tsx
 "use client";
-
 import { useState, useEffect, useRef } from "react";
 import { mouauColleges, departments } from "@/lib/data";
 import { useRouter } from "next/navigation";
@@ -21,7 +21,6 @@ import {
   Info,
   AlertCircle,
 } from "lucide-react";
-
 interface FormData {
   hasMatricNumber: string;
   matricNumber: string;
@@ -37,11 +36,35 @@ interface FormData {
   profileImage: string | null;
   profileImageSize?: number;
 }
-
 interface Errors {
   [key: string]: string;
 }
-
+interface ApiResponse {
+  success: boolean;
+  message?: string;
+  error?: string;
+  errors?: Array<{
+    field: string;
+    message: string;
+  }>;
+  data?: {
+    studentId: string;
+    matricNumber: string;
+    email: string;
+  };
+}
+interface StatusResponse {
+  success: boolean;
+  data?: {
+    isOpen: boolean;
+    startDate?: string;
+    endDate?: string;
+    totalRegistered: number;
+    capacity?: number;
+    spotsRemaining?: number;
+  };
+  error?: string;
+}
 const RegistrationForm = () => {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,8 +90,66 @@ const RegistrationForm = () => {
     "success"
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [registrationStatus, setRegistrationStatus] = useState<{
+    isOpen: boolean;
+    startDate?: string;
+    endDate?: string;
+    totalRegistered: number;
+    capacity?: number;
+    spotsRemaining?: number;
+  } | null>(null);
+  const [checkingStatus, setCheckingStatus] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const totalSteps = 5;
-
+  // Check registration status on component mount
+  useEffect(() => {
+    const checkRegistrationStatus = async () => {
+      try {
+        console.log("Checking registration status...");
+        const response = await fetch("/portal/api/gst112/status", {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+        });
+        console.log("Status response status:", response.status);
+        console.log("Status response headers:", response.headers);
+        // Check if response is OK
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error("Status check failed:", errorText);
+          throw new Error(
+            `HTTP error! status: ${response.status} - ${errorText}`
+          );
+        }
+        // Check content type
+        const contentType = response.headers.get("content-type");
+        console.log("Content type:", contentType);
+        if (!contentType || !contentType.includes("application/json")) {
+          const text = await response.text();
+          console.error("Non-JSON response:", text);
+          throw new Error("Invalid response format from server");
+        }
+        const data: StatusResponse = await response.json();
+        console.log("Status data:", data);
+        if (data.success && data.data) {
+          setRegistrationStatus(data.data);
+          setStatusError(null);
+        } else {
+          setStatusError(data.error || "Failed to check registration status");
+        }
+      } catch (error) {
+        console.error("Error checking registration status:", error);
+        setStatusError(
+          error instanceof Error ? error.message : "Unknown error occurred"
+        );
+      } finally {
+        setCheckingStatus(false);
+      }
+    };
+    checkRegistrationStatus();
+  }, []);
   // Handle Enter key navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -80,7 +161,6 @@ const RegistrationForm = () => {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [currentStep]);
-
   useEffect(() => {
     if (
       formData.hasMatricNumber === "no" &&
@@ -90,7 +170,6 @@ const RegistrationForm = () => {
       setFormData((prev) => ({ ...prev, matricNumber: formData.jambNumber }));
     }
   }, [formData.hasMatricNumber, formData.jambNumber, formData.matricNumber]);
-
   const validateStep = (step: number): boolean => {
     const newErrors: Errors = {};
     const trimmedData = {
@@ -102,7 +181,6 @@ const RegistrationForm = () => {
       otherName: formData.otherName.trim(),
       phoneNumber: formData.phoneNumber.trim(),
     };
-
     switch (step) {
       case 1:
         if (!formData.acceptedTerms) {
@@ -173,7 +251,6 @@ const RegistrationForm = () => {
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
-
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
@@ -199,7 +276,6 @@ const RegistrationForm = () => {
       setFormData((prev) => ({ ...prev, matricNumber: "" }));
     }
   };
-
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -232,7 +308,6 @@ const RegistrationForm = () => {
       reader.readAsDataURL(file);
     }
   };
-
   const removeImage = () => {
     setFormData((prev) => ({
       ...prev,
@@ -246,17 +321,14 @@ const RegistrationForm = () => {
       setErrors((prev) => ({ ...prev, profileImage: "" }));
     }
   };
-
   const nextStep = () => {
     if (validateStep(currentStep)) {
       setCurrentStep((prev) => Math.min(prev + 1, totalSteps));
     }
   };
-
   const prevStep = () => {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateStep(currentStep)) {
@@ -268,52 +340,125 @@ const RegistrationForm = () => {
       return;
     }
     setIsSubmitting(true);
-    setTimeout(() => {
-      const existingRegistrations = localStorage.getItem(
-        "gst112_registrations"
-      );
-      const registrations = existingRegistrations
-        ? JSON.parse(existingRegistrations)
-        : [];
-
-      const trimmedData = {
-        matricNumber: (formData.hasMatricNumber === "no"
-          ? formData.jambNumber
-          : formData.matricNumber
-        )
-          .trim()
-          .toUpperCase(),
-        jambNumber: formData.jambNumber.trim().toUpperCase(),
-        surname: formData.surname.trim(),
-        firstName: formData.firstName.trim(),
-        otherName: formData.otherName.trim(),
+    try {
+      // Prepare data for API
+      const apiData = {
+        acceptedTerms: formData.acceptedTerms,
+        hasMatricNumber: formData.hasMatricNumber as "yes" | "no",
+        matricNumber:
+          formData.hasMatricNumber === "yes"
+            ? formData.matricNumber
+            : undefined,
+        jambNumber: formData.jambNumber,
+        surname: formData.surname,
+        firstName: formData.firstName,
+        otherName: formData.otherName || undefined,
+        gender: formData.gender.toUpperCase() as "MALE" | "FEMALE",
         college: formData.college,
         department: formData.department,
-        phoneNumber: formData.phoneNumber.trim(),
-        gender: formData.gender,
-        profileImage: formData.profileImage ?? undefined,
+        phoneNumber: formData.phoneNumber,
+        profileImage: formData.profileImage || undefined,
+        profileImageSize: formData.profileImageSize,
       };
-
-      const updatedRegistrations = [trimmedData, ...registrations];
-      localStorage.setItem(
-        "gst112_registrations",
-        JSON.stringify(updatedRegistrations)
-      );
-
+      console.log("Submitting registration with data:", apiData);
+      // Call API
+      const response = await fetch("/portal/api/gst112/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(apiData),
+      });
+      console.log("Registration response status:", response.status);
+      console.log("Registration response headers:", response.headers);
+      // Check if response is OK
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Registration failed:", errorText);
+        throw new Error(
+          `HTTP error! status: ${response.status} - ${errorText}`
+        );
+      }
+      // Check content type
+      const contentType = response.headers.get("content-type");
+      console.log("Registration content type:", contentType);
+      if (!contentType || !contentType.includes("application/json")) {
+        const text = await response.text();
+        console.error("Non-JSON response:", text);
+        throw new Error("Invalid response format from server");
+      }
+      const data: ApiResponse = await response.json();
+      console.log("Registration response data:", data);
+      if (data.success) {
+        setNotificationMessage(
+          `Registration successful! Welcome ${formData.firstName} ${formData.surname}`
+        );
+        setNotificationType("success");
+        setShowNotification(true);
+        setTimeout(() => setShowNotification(false), 5000);
+        setTimeout(() => router.push("/"), 2000);
+      } else {
+        // Handle API errors
+        if (data.errors && data.errors.length > 0) {
+          // Convert API errors to form errors
+          const formErrors: Errors = {};
+          data.errors.forEach((error) => {
+            formErrors[error.field] = error.message;
+          });
+          setErrors(formErrors);
+          // Find first step with errors and navigate to it
+          const firstErrorField = data.errors[0].field;
+          if (firstErrorField === "acceptedTerms") {
+            setCurrentStep(1);
+          } else if (
+            ["hasMatricNumber", "matricNumber", "jambNumber"].includes(
+              firstErrorField
+            )
+          ) {
+            setCurrentStep(2);
+          } else if (
+            [
+              "surname",
+              "firstName",
+              "otherName",
+              "gender",
+              "profileImage",
+            ].includes(firstErrorField)
+          ) {
+            setCurrentStep(3);
+          } else if (
+            ["college", "department", "phoneNumber"].includes(firstErrorField)
+          ) {
+            setCurrentStep(4);
+          }
+        } else {
+          // General error message
+          setNotificationMessage(
+            data.error || "Registration failed. Please try again."
+          );
+          setNotificationType("error");
+          setShowNotification(true);
+          setTimeout(() => setShowNotification(false), 5000);
+        }
+      }
+    } catch (error) {
+      console.error("Registration error:", error);
       setNotificationMessage(
-        `Registration successful! Welcome ${formData.surname} ${formData.firstName} ${formData.otherName}`.trim()
+        error instanceof Error
+          ? error.message
+          : "Network error. Please check your connection and try again."
       );
-      setNotificationType("success");
+      setNotificationType("error");
       setShowNotification(true);
       setTimeout(() => setShowNotification(false), 5000);
-      setTimeout(() => router.push("/"), 2000);
-    }, 1500);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
-
   const availableDepartments = formData.college
     ? departments[formData.college] || []
     : [];
-
   const steps = [
     { number: 1, title: "Terms", icon: <FileText className="h-4 w-4" /> },
     {
@@ -329,7 +474,72 @@ const RegistrationForm = () => {
     },
     { number: 5, title: "Review", icon: <CheckCircle className="h-4 w-4" /> },
   ];
-
+  // Show loading or registration closed message
+  if (checkingStatus) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-green-200/5 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
+          <p className="text-lg">Checking registration status...</p>
+        </div>
+      </div>
+    );
+  }
+  if (statusError) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-green-200/5 flex items-center justify-center">
+        <div className="max-w-md mx-auto p-6 bg-card rounded-xl shadow-lg border border-border">
+          <div className="text-center">
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+              <AlertCircle className="h-6 w-6 text-red-600" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground mb-2">Error</h2>
+            <p className="text-muted-foreground mb-4">{statusError}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="mt-6 flex items-center justify-center mx-auto px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Try Again
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (registrationStatus && !registrationStatus.isOpen) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-green-200/5 flex items-center justify-center">
+        <div className="max-w-md mx-auto p-6 bg-card rounded-xl shadow-lg border border-border">
+          <div className="text-center">
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+              <AlertCircle className="h-6 w-6 text-red-600" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground mb-2">
+              Registration Closed
+            </h2>
+            <p className="text-muted-foreground mb-4">
+              Registration for GST 112 is currently closed.
+            </p>
+            {registrationStatus.startDate && registrationStatus.endDate && (
+              <p className="text-sm text-muted-foreground">
+                Registration period:{" "}
+                {new Date(registrationStatus.startDate).toLocaleDateString()} -{" "}
+                {new Date(registrationStatus.endDate).toLocaleDateString()}
+              </p>
+            )}
+            <button
+              onClick={() => router.push("/")}
+              className="mt-6 flex items-center justify-center mx-auto px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Home
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-green-200/5 py-8 px-4 sm:px-6 lg:px-8">
       {/* Notification */}
@@ -361,7 +571,6 @@ const RegistrationForm = () => {
           </div>
         </div>
       )}
-
       <div className="max-w-4xl mx-auto">
         <button
           onClick={() => router.push("/")}
@@ -370,7 +579,6 @@ const RegistrationForm = () => {
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back to Home
         </button>
-
         <div className="bg-card rounded-xl shadow-lg border border-border p-6 sm:p-8">
           <div className="text-center mb-8">
             <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-primary/10 mb-4">
@@ -382,8 +590,23 @@ const RegistrationForm = () => {
             <p className="text-muted-foreground">
               Register for GST 112 - Nigerian People and Culture
             </p>
+            {registrationStatus && (
+              <div className="mt-4 text-sm">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-green-100 text-green-800">
+                  Registration Open
+                </span>
+                {registrationStatus.capacity && (
+                  <p className="mt-2 text-muted-foreground">
+                    {registrationStatus.spotsRemaining !== undefined && (
+                      <span>
+                        {registrationStatus.spotsRemaining} spots remaining
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
-
           {/* Progress Steps */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
@@ -426,7 +649,6 @@ const RegistrationForm = () => {
               ))}
             </div>
           </div>
-
           <form onSubmit={handleSubmit} className="space-y-6" noValidate>
             {/* Step 1: Terms */}
             {currentStep === 1 && (
@@ -435,7 +657,6 @@ const RegistrationForm = () => {
                   <FileText className="h-5 w-5 mr-2 text-primary" />
                   Terms & Conditions
                 </h3>
-
                 <div className="bg-muted/30 rounded-lg p-6 border border-border max-h-60 overflow-y-auto">
                   <h4 className="font-semibold text-foreground mb-4">
                     GST 112 Registration Terms
@@ -445,8 +666,8 @@ const RegistrationForm = () => {
                       <strong>1. Data Collection</strong>
                     </p>
                     <p>
-                      By registering for GST 112, you consent to the collection
-                      and processing of your personal information for academic
+                      By registering for GST 112, you consent to collection and
+                      processing of your personal information for academic
                       purposes.
                     </p>
                     <p>
@@ -483,7 +704,6 @@ const RegistrationForm = () => {
                     </p>
                   </div>
                 </div>
-
                 <div className="bg-muted/20 p-6 rounded-xl border border-border">
                   <div className="flex items-start gap-4">
                     <div
@@ -526,7 +746,6 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-
             {/* Step 2: Student Info */}
             {currentStep === 2 && (
               <div className="space-y-6">
@@ -534,7 +753,6 @@ const RegistrationForm = () => {
                   <BookOpen className="h-5 w-5 mr-2 text-primary" />
                   Student Information
                 </h3>
-
                 <div className="bg-muted/30 p-4 rounded-lg border border-border">
                   <h4 className="font-semibold text-foreground mb-4 flex items-center">
                     <HelpCircle className="h-5 w-5 mr-2 text-primary" />
@@ -584,7 +802,6 @@ const RegistrationForm = () => {
                     </p>
                   )}
                 </div>
-
                 {formData.hasMatricNumber === "yes" && (
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
@@ -611,7 +828,6 @@ const RegistrationForm = () => {
                     )}
                   </div>
                 )}
-
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
                     <BookOpen className="h-4 w-4 mr-2 text-primary" />
@@ -644,7 +860,6 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-
             {/* Step 3: Personal */}
             {currentStep === 3 && (
               <div className="space-y-6">
@@ -652,7 +867,6 @@ const RegistrationForm = () => {
                   <User className="h-5 w-5 mr-2 text-primary" />
                   Personal Details
                 </h3>
-
                 <div id="profile-image-section">
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Profile Photo (Optional)
@@ -727,7 +941,6 @@ const RegistrationForm = () => {
                     </div>
                   )}
                 </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
@@ -789,7 +1002,6 @@ const RegistrationForm = () => {
                     />
                   </div>
                 </div>
-
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
                     <Venus className="h-4 w-4 mr-2 text-primary" />
@@ -818,7 +1030,6 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-
             {/* Step 4: Academic */}
             {currentStep === 4 && (
               <div className="space-y-6">
@@ -826,7 +1037,6 @@ const RegistrationForm = () => {
                   <GraduationCap className="h-5 w-5 mr-2 text-primary" />
                   Academic Information
                 </h3>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
@@ -856,7 +1066,6 @@ const RegistrationForm = () => {
                       </p>
                     )}
                   </div>
-
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">
                       Department *
@@ -893,7 +1102,6 @@ const RegistrationForm = () => {
                     )}
                   </div>
                 </div>
-
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2 flex items-center">
                     <Smartphone className="h-4 w-4 mr-2 text-primary" />
@@ -920,7 +1128,6 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-
             {/* Step 5: Review */}
             {currentStep === 5 && (
               <div className="space-y-6">
@@ -928,7 +1135,6 @@ const RegistrationForm = () => {
                   <CheckCircle className="h-5 w-5 mr-2 text-primary" />
                   Review & Submit
                 </h3>
-
                 <div className="bg-muted/30 p-6 rounded-lg border border-border space-y-4">
                   {/* Profile Image */}
                   <div className="text-center mb-6">
@@ -958,11 +1164,9 @@ const RegistrationForm = () => {
                       </div>
                     )}
                   </div>
-
                   <h4 className="font-semibold text-foreground mb-4">
                     Please review your information:
                   </h4>
-
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <h5 className="font-medium text-foreground mb-2">
@@ -1006,7 +1210,6 @@ const RegistrationForm = () => {
                         </p>
                       </div>
                     </div>
-
                     <div>
                       <h5 className="font-medium text-foreground mb-2">
                         Academic Information
@@ -1040,7 +1243,6 @@ const RegistrationForm = () => {
                     </div>
                   </div>
                 </div>
-
                 {errors.profileImage && (
                   <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
                     <div className="flex items-center">
@@ -1051,7 +1253,6 @@ const RegistrationForm = () => {
                     </div>
                   </div>
                 )}
-
                 <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
                   <div className="flex items-center">
                     <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400 mr-2" />
@@ -1063,7 +1264,6 @@ const RegistrationForm = () => {
                 </div>
               </div>
             )}
-
             {/* Submit button only for last step */}
             {currentStep === totalSteps && (
               <button
@@ -1085,7 +1285,6 @@ const RegistrationForm = () => {
               </button>
             )}
           </form>
-
           {/* Navigation Buttons */}
           <div className="flex justify-between mt-8 pt-6 border-t border-border">
             <button
@@ -1097,7 +1296,6 @@ const RegistrationForm = () => {
               <LeftArrow className="w-4 h-4 mr-2" />
               Previous
             </button>
-
             {currentStep < totalSteps && (
               <button
                 type="button"
@@ -1119,11 +1317,9 @@ const RegistrationForm = () => {
             )}
           </div>
         </div>
-
         <div className="h-8 sm:h-0"></div>
       </div>
     </div>
   );
 };
-
 export default RegistrationForm;

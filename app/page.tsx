@@ -87,7 +87,7 @@ export default function Home() {
 
   // Navigation handlers
   const handleRegisterClick = () => {
-    router.push("/portal");
+    router.push("/portal/gst112/signup");
   };
 
   const handleSignInClick = () => {

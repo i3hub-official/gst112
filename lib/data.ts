@@ -1,3 +1,4 @@
+// File: lib/data.ts
 export const mouauColleges = [
   "College Of Agribusiness and Management (COABM)",
   "College Of Animal Science & Animal Production (CASAP)",
